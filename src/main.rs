@@ -36,7 +36,11 @@ fn env(key: &str) -> Option<String> {
 /// Claim `folder` as this session's one memory. Fails if the session already runs one.
 fn claim(kind: Kind, folder: &Path) -> anyhow::Result<Claim> {
     let folder = std::path::absolute(folder).with_context(|| format!("bad folder {}", folder.display()))?;
-    let entry = Memory { pid: std::process::id(), kind, folder };
+    let entry = Memory {
+        pid: std::process::id(),
+        kind,
+        folder,
+    };
     Claim::acquire(&memory::registry_dir(env)?, &memory::session_id(env)?, entry)
 }
 
@@ -71,9 +75,7 @@ fn run_plug(explicit: Vec<Agent>) -> anyhow::Result<()> {
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "error".into()),
-        )
+        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "error".into()))
         .init();
     let shutdown = async {
         let _ = tokio::signal::ctrl_c().await;

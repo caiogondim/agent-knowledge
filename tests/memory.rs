@@ -8,7 +8,11 @@ fn env_from(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
 }
 
 fn live(kind: Kind, folder: &str) -> Memory {
-    Memory { pid: std::process::id(), kind, folder: PathBuf::from(folder) }
+    Memory {
+        pid: std::process::id(),
+        kind,
+        folder: PathBuf::from(folder),
+    }
 }
 
 /// A pid that just exited, so no process holds it.
@@ -21,7 +25,11 @@ fn dead_pid() -> u32 {
 
 #[test]
 fn session_id_comes_from_the_agent_env() {
-    let all = [("CLAUDE_CODE_SESSION_ID", "claude-1"), ("CODEX_THREAD_ID", "codex-1"), ("AGENT_KNOWLEDGE_SESSION", "own-1")];
+    let all = [
+        ("CLAUDE_CODE_SESSION_ID", "claude-1"),
+        ("CODEX_THREAD_ID", "codex-1"),
+        ("AGENT_KNOWLEDGE_SESSION", "own-1"),
+    ];
 
     assert_eq!(memory::session_id(env_from(&all)).unwrap(), "claude-1");
     assert_eq!(memory::session_id(env_from(&all[1..])).unwrap(), "codex-1");
@@ -69,7 +77,10 @@ fn second_live_memory_in_one_session_is_refused() {
 
     let msg = err.to_string();
     assert!(msg.contains("already") && msg.contains("/first"), "{msg}");
-    assert_eq!(memory::current(dir.path(), "s1").unwrap().unwrap().folder, PathBuf::from("/first"));
+    assert_eq!(
+        memory::current(dir.path(), "s1").unwrap().unwrap().folder,
+        PathBuf::from("/first")
+    );
 }
 
 #[test]
@@ -85,7 +96,11 @@ fn sessions_do_not_block_each_other() {
 #[test]
 fn memory_of_a_dead_process_is_not_current_and_can_be_replaced() {
     let dir = tempfile::tempdir().unwrap();
-    let stale = Memory { pid: dead_pid(), kind: Kind::Mount, folder: PathBuf::from("/old") };
+    let stale = Memory {
+        pid: dead_pid(),
+        kind: Kind::Mount,
+        folder: PathBuf::from("/old"),
+    };
     let old = Claim::acquire(dir.path(), "s1", stale).unwrap();
     assert_eq!(memory::current(dir.path(), "s1").unwrap(), None);
 

@@ -11,9 +11,21 @@ fn env_from(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
 fn embeds_every_skill_with_frontmatter() {
     let names: Vec<&str> = plug::SKILLS.iter().map(|s| s.name).collect();
 
-    assert_eq!(names, ["knowledge-share", "knowledge-mount", "knowledge-write", "knowledge-read"]);
+    assert_eq!(
+        names,
+        [
+            "knowledge-share",
+            "knowledge-mount",
+            "knowledge-write",
+            "knowledge-read"
+        ]
+    );
     for skill in plug::SKILLS {
-        assert!(skill.body.starts_with(&format!("---\nname: {}\n", skill.name)), "{} frontmatter", skill.name);
+        assert!(
+            skill.body.starts_with(&format!("---\nname: {}\n", skill.name)),
+            "{} frontmatter",
+            skill.name
+        );
     }
 }
 
@@ -21,17 +33,37 @@ fn embeds_every_skill_with_frontmatter() {
 fn skills_dir_defaults_under_home() {
     let env = env_from(&[("HOME", "/h")]);
 
-    assert_eq!(plug::skills_dir(Agent::ClaudeCode, &env).unwrap(), PathBuf::from("/h/.claude/skills"));
-    assert_eq!(plug::skills_dir(Agent::Codex, &env).unwrap(), PathBuf::from("/h/.codex/skills"));
-    assert_eq!(plug::skills_dir(Agent::Pi, &env).unwrap(), PathBuf::from("/h/.pi/agent/skills"));
+    assert_eq!(
+        plug::skills_dir(Agent::ClaudeCode, &env).unwrap(),
+        PathBuf::from("/h/.claude/skills")
+    );
+    assert_eq!(
+        plug::skills_dir(Agent::Codex, &env).unwrap(),
+        PathBuf::from("/h/.codex/skills")
+    );
+    assert_eq!(
+        plug::skills_dir(Agent::Pi, &env).unwrap(),
+        PathBuf::from("/h/.pi/agent/skills")
+    );
 }
 
 #[test]
 fn skills_dir_honors_agent_config_env() {
-    let env = env_from(&[("HOME", "/h"), ("CLAUDE_CONFIG_DIR", "/c"), ("CODEX_HOME", "/x"), ("PI_CODING_AGENT_DIR", "/p")]);
+    let env = env_from(&[
+        ("HOME", "/h"),
+        ("CLAUDE_CONFIG_DIR", "/c"),
+        ("CODEX_HOME", "/x"),
+        ("PI_CODING_AGENT_DIR", "/p"),
+    ]);
 
-    assert_eq!(plug::skills_dir(Agent::ClaudeCode, &env).unwrap(), PathBuf::from("/c/skills"));
-    assert_eq!(plug::skills_dir(Agent::Codex, &env).unwrap(), PathBuf::from("/x/skills"));
+    assert_eq!(
+        plug::skills_dir(Agent::ClaudeCode, &env).unwrap(),
+        PathBuf::from("/c/skills")
+    );
+    assert_eq!(
+        plug::skills_dir(Agent::Codex, &env).unwrap(),
+        PathBuf::from("/x/skills")
+    );
     assert_eq!(plug::skills_dir(Agent::Pi, &env).unwrap(), PathBuf::from("/p/skills"));
 }
 
@@ -90,7 +122,11 @@ fn skills_name_every_agent_command_form() {
 #[test]
 fn knowledge_write_template_quotes_the_time() {
     let write = plug::SKILLS.iter().find(|s| s.name == "knowledge-write").unwrap();
-    let line = write.body.lines().find(|l| l.starts_with("generated: {")).expect("a generated line");
+    let line = write
+        .body
+        .lines()
+        .find(|l| l.starts_with("generated: {"))
+        .expect("a generated line");
 
     assert!(line.contains("at: \""), "unquoted time in {line:?}");
 }

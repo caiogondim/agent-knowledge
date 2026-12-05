@@ -1,0 +1,13 @@
+{
+  "name": "agent-knowledge-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun run.ts all",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.6.0"
+  }
+}

@@ -139,10 +139,17 @@ fn read_entry(path: &Path) -> anyhow::Result<Option<Memory>> {
 
 fn parse_entry(text: &str) -> anyhow::Result<Memory> {
     let value: Value = serde_json::from_str(text)?;
-    let pid = value["pid"].as_u64().and_then(|pid| u32::try_from(pid).ok()).context("no pid")?;
+    let pid = value["pid"]
+        .as_u64()
+        .and_then(|pid| u32::try_from(pid).ok())
+        .context("no pid")?;
     let kind = value["kind"].as_str().and_then(Kind::parse).context("no kind")?;
     let folder = value["folder"].as_str().context("no folder")?;
-    Ok(Memory { pid, kind, folder: PathBuf::from(folder) })
+    Ok(Memory {
+        pid,
+        kind,
+        folder: PathBuf::from(folder),
+    })
 }
 
 /// Whether a process with `pid` exists. `kill -0` sends no signal; it only checks.

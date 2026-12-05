@@ -103,36 +103,57 @@ cargo build
 ### Test
 
 ```bash
-cargo test
-cargo clippy
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo build -p agent-sync --target wasm32-unknown-unknown
+cd e2e && bun install && bun run.ts all
 ```
 
-- `src/scan.rs` has the unit tests.
+- `crates/agent-sync` has the unit tests of the engine and `tests/sim.rs`, a deterministic
+  simulation of several devices over an in-memory disk and network. `tests/isolation.rs` fails if
+  the engine gains a runtime, watcher or network dependency.
+- `src/host/` has the unit tests of the disk, index store and transport adapters.
 - `tests/memory.rs` checks the session id, the registry, and the one-memory rule.
 - `tests/plug.rs` checks the embedded skills, the skills folder and the detection of each agent, and the install.
-- `tests/two_way.rs` runs a `share` loop and a `mount` loop in 1 process. It checks a create, an edit, and a delete in both directions. It takes about 10s.
+- `tests/two_way.rs` runs a `share` loop and a `mount` loop in 1 process. `tests/relay_only.rs`
+  does the same with every direct path blocked.
+- `e2e/` runs the release binary as real processes on this machine. See `e2e/README.md`.
 
 ### Code map
 
-- `src/main.rs`: the CLI, with the `share`, `mount`, and `plug` commands.
+- `src/main.rs`: the CLI, with the `share`, `mount`, `plug` and `status` commands.
 - `src/memory.rs`: the one-memory-per-session registry behind `share`, `mount`, and `status`.
 - `src/plug.rs`: embeds `src/skills/*/SKILL.md` in the binary and writes them to an agent's skills folder.
 - `src/skills/`: the skills that `plug` installs. Edit them here, then rebuild.
-- `src/sync.rs`: the sync loop. Both commands run it.
-- `src/scan.rs`: walks a folder and hashes each file. It also rejects unsafe paths from a peer.
+- `src/sync.rs`: joins the mesh, finds peers, and runs the engine. Both commands run it.
+- `src/host/`: what the engine needs from this machine: `disk.rs` (scan, stage, commit),
+  `store.rs` (device id and index), `net.rs` (the iroh transport).
 - `src/watch.rs`: the file watcher. It sends 1 tick after 300ms with no changes.
+- `crates/agent-sync`: the sync engine. It does no I/O, so other hosts (agent-share, a browser) can
+  reuse it.
 
 ### How it works
 
-- **The hash** is a habilis-network mesh id. The mesh uses all lookups: mDNS, DHT, and relay.
-- **The file list** is the mesh `state` document, an automerge CRDT (a data type that merges edits from many writers). Each entry holds the sha256 of a file and a blob ticket.
-- **The file bytes** go through the blob ticket, because a gossip frame holds at most 3840 bytes.
-- **Echo stop:** each side keeps the last synced sha256 of each path. A change that matches it is the side's own echo, so the side skips it.
-- **Conflicts:** if 2 sides edit 1 file at the same time, the last write wins.
+The full spec is in [`docs/sync-protocol.md`](docs/sync-protocol.md).
+
+- **The hash** is a habilis-network mesh id. The mesh finds peers (mDNS, DHT, relay) and is the
+  trust boundary: each member publishes its sync address in the mesh state.
+- **The files** move over their own protocol, like Syncthing's: each side keeps an index with a
+  version vector per path, sends only what changed since the peer last saw it, and fetches 64 KiB
+  chunks by their blake3 address from any peer that has them. A rename or an append moves no bytes
+  it already has.
+- **Deletes** are tombstones, kept in the index, so a file deleted while a peer was offline does not
+  come back.
+- **Conflicts:** if 2 sides edit 1 file at the same time, the newer edit wins and the other is kept
+  as `name.sync-conflict-YYYYMMDD-HHMMSS-DEVICE.ext` on every side. An edit beats a delete.
+- **State on disk:** `<folder>/.agent-knowledge/` holds the device id, the index and the staging
+  files. It never syncs.
 
 ### Limits
 
-- Hidden files and folders (`.git`, `.DS_Store`) do not sync.
-- Empty folders do not sync.
-- A rename syncs as a delete plus a create.
+- Hidden files and folders (`.git`, `.DS_Store`) do not sync. `.agentignore` lists more globs to skip.
+- Symlinks do not sync.
+- A file larger than about 15 GiB is not synced.
 - Each side keeps a full copy of the folder.
+- Do not copy `.agent-knowledge/` to another folder: two folders with one device id confuse each
+  other. Delete `device` and `index` in the copy.

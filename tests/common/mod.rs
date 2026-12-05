@@ -12,7 +12,11 @@ pub async fn wait_for(path: &Path, want: Option<&str>) {
         if got.as_deref() == want {
             return;
         }
-        assert!(tokio::time::Instant::now() < deadline, "{} is {got:?}, want {want:?}", path.display());
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "{} is {got:?}, want {want:?}",
+            path.display()
+        );
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
 }
@@ -37,8 +41,16 @@ impl Pair {
             stopped(stop_rx.clone()),
         ));
         let hash = hash_rx.await.unwrap();
-        let mount = tokio::spawn(sync::run(mount_dir.to_path_buf(), Some(hash), |_: &str| {}, stopped(stop_rx)));
-        Self { stop, loops: [share, mount] }
+        let mount = tokio::spawn(sync::run(
+            mount_dir.to_path_buf(),
+            Some(hash),
+            |_: &str| {},
+            stopped(stop_rx),
+        ));
+        Self {
+            stop,
+            loops: [share, mount],
+        }
     }
 
     pub async fn stop(self) {

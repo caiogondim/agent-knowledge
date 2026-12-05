@@ -67,7 +67,11 @@ Claude Code, `$knowledge-mount` in Codex, `/skill:knowledge-mount` in Pi.
 
 ## Notes
 
-- Hidden files and folders (`.git`, `.DS_Store`) and empty folders do not sync.
-- If two sides edit the same file at once, the last write wins.
+- Hidden files and folders (`.git`, `.DS_Store`) do not sync, nor do paths matched by
+  `.agentignore` globs.
+- If two sides edit the same file at once, the newer edit wins and the other is kept as
+  `name.sync-conflict-YYYYMMDD-HHMMSS-DEVICE.ext` on every side. An edit beats a delete.
+- The folder holds `.agent-knowledge/` (device id, index, staging). Do not copy it to another
+  folder.
 - Set `RUST_LOG=info` before the command to debug a share that never prints a
   hash.
